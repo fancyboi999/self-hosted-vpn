@@ -48,6 +48,9 @@ def template_rules(text: str) -> list[str]:
             continue  # iOS cannot route by process
         if parts[:2] == ["DOMAIN-KEYWORD", "."]:
             continue  # Mihomo catch-all for domains; FINAL already covers it here
+        if parts == ["GEOIP", "CN", "DIRECT"]:
+            # Avoid local domestic DNS probes on unlisted overseas domains; domestic hosts already match DIRECT above.
+            parts.append("no-resolve")
         if parts[0] == "MATCH":
             parts[0] = "FINAL"
         target = -2 if parts[-1] == "no-resolve" else -1

@@ -6,12 +6,13 @@
 2. **Certificate pinning on `HY2`**: In Mihomo, pair `skip-cert-verify: true` with `fingerprint: <HY2_CERT_SHA256_HEX64>` (64-char lowercase SHA-256 hex of `server.crt`). In Hysteria2 URIs, pass `pinSHA256=<HY2_CERT_SHA256_COLON_HEX>`.
 3. **Split DNS without leaks**:
    - `enhanced-mode: fake-ip`, `ipv6: false`.
-   - Domestic `nameserver` (`dns.alidns.com`, `doh.pub`) and `720+` domestic `nameserver-policy` entries resolve `CN` and CDN traffic locally; `fake-ip-filter` excludes `+.local` and WeChat media hosts (`+.qpic.cn`, `+.gtimg.cn`, `+.gtimg.com`, `+.weixin.qq.com`).
-   - AI and overseas checkout domains (`+.claude.ai`, `+.claude.com`, `+.anthropic.com`, `+.chatgpt.com`, `+.openai.com`, `+.gemini.google.com`, `+.aistudio.google.com`, `+.generativelanguage.googleapis.com`, `pay.apple.com`, `paymentrelayservice.apple.com`) and `fallback` (`1.1.1.1`, `8.8.8.8`) query DoH via `#FIXED-EXIT` so DNS answers originate from the proxy exit (overriding `+.apple.com` domestic DoH for Apple Pay).
+   - Default `nameserver` (`1.1.1.1`, `8.8.8.8`) resolves via `#FIXED-EXIT` with **no `fallback` race**, so unlisted overseas domains falling through to `GEOIP,CN,DIRECT` never leak queries to domestic resolvers.
+   - `proxy-server-nameserver` and `720+` domestic `nameserver-policy` entries (`dns.alidns.com`, `doh.pub`) resolve proxy hostnames, `CN`, and domestic CDN traffic locally; `fake-ip-filter` excludes `+.local` and WeChat media hosts (`+.qpic.cn`, `+.gtimg.cn`, `+.gtimg.com`, `+.weixin.qq.com`).
+   - AI and overseas checkout domains (`+.claude.ai`, `+.claude.com`, `+.anthropic.com`, `+.chatgpt.com`, `+.openai.com`, `+.gemini.google.com`, `+.aistudio.google.com`, `+.generativelanguage.googleapis.com`, `pay.apple.com`, `paymentrelayservice.apple.com`) explicitly pin Cloudflare DoH via `#FIXED-EXIT` (overriding `+.apple.com` domestic DoH for Apple Pay).
 4. **Zero-dependency pre-compiled routing**: [`clash-subscription-template.yaml`](clash-subscription-template.yaml) embeds `~9,200` inline rules so clients boot cleanly without fetching external `rule-providers`:
    - Private/LAN CIDRs, `~800` domestic app/CDN rules, and bulk game download CDNs (`Steam` / `Epic` / `Microsoft` delivery) go `DIRECT`.
    - `~1,600` ad/tracker domains hit `REJECT`.
-   - Apple Pay (`pay.apple.com`, `paymentrelayservice.apple.com`), AI platforms, and `~6,800` overseas domains/CIDRs match `FIXED-EXIT` **before** `GEOIP,CN,DIRECT`, preventing domestic DNS queries on known overseas hosts, followed by `GEOIP,CN,DIRECT` and catch-all `MATCH,FIXED-EXIT`.
+   - Apple Pay (`pay.apple.com`, `paymentrelayservice.apple.com`), AI platforms, and `~6,800` overseas domains/CIDRs match `FIXED-EXIT` **before** `GEOIP,CN,DIRECT`, followed by `GEOIP,CN,DIRECT` and catch-all `MATCH,FIXED-EXIT`. (In Shadowrocket, `render_shadowrocket_conf.py` rewrites `GEOIP,CN,DIRECT` to `GEOIP,CN,DIRECT,no-resolve` so unlisted overseas domains skip local domestic DNS and resolve remotely at the exit.)
 
 ---
 
@@ -133,7 +134,7 @@ With several machines, give each node a name that tells the machines apart (for 
 
 ### Rules config (`/srv/vpn-subscriptions/shadowrocket.conf`)
 
-[`clash-subscription-template.yaml`](clash-subscription-template.yaml) is the single source of shared rules. [`../scripts/render_shadowrocket_conf.py`](../scripts/render_shadowrocket_conf.py) converts it: slot targets become `PROXY`, `MATCH` becomes `FINAL`, a leading `IP-CIDR6,::/0,REJECT` closes native IPv6 on cellular, the mobile-only rules in [`shadowrocket-mobile-rules.conf`](shadowrocket-mobile-rules.conf) (telemetry ingestion `REJECT`, AI / payment / STUN hosts on the slot) go ahead of the template rules, and `[General]` disables IPv6, hijacks port-53 DNS, and rejects UDP rather than falling back to direct.
+[`clash-subscription-template.yaml`](clash-subscription-template.yaml) is the single source of shared rules. [`../scripts/render_shadowrocket_conf.py`](../scripts/render_shadowrocket_conf.py) converts it: slot targets become `PROXY`, `MATCH` becomes `FINAL`, `GEOIP,CN,DIRECT` gains `no-resolve` (preventing local domestic DNS probes on unlisted overseas domains), a leading `IP-CIDR6,::/0,REJECT` closes native IPv6 on cellular, the mobile-only rules in [`shadowrocket-mobile-rules.conf`](shadowrocket-mobile-rules.conf) (telemetry ingestion `REJECT`, AI / payment / STUN hosts on the slot) go ahead of the template rules, and `[General]` disables IPv6, hijacks port-53 DNS, and rejects UDP rather than falling back to direct.
 
 ```bash
 python3 scripts/render_shadowrocket_conf.py \

@@ -15,9 +15,12 @@ dns:
   default-nameserver:
     - 223.5.5.5
     - 119.29.29.29
-  nameserver: &cn_doh
+  proxy-server-nameserver: &cn_doh
     - https://dns.alidns.com/dns-query
     - https://doh.pub/dns-query
+  nameserver:
+    - "https://1.1.1.1/dns-query#FIXED-EXIT"
+    - "https://8.8.8.8/dns-query#FIXED-EXIT"
   nameserver-policy:
     "+.claude.ai": &proxy_doh
       - "https://cloudflare-dns.com/dns-query#FIXED-EXIT"
@@ -760,14 +763,6 @@ dns:
     - "+.gtimg.cn"
     - "+.gtimg.com"
     - "+.weixin.qq.com"
-  fallback:
-    - "https://1.1.1.1/dns-query#FIXED-EXIT"
-    - "https://8.8.8.8/dns-query#FIXED-EXIT"
-  fallback-filter:
-    geoip: true
-    geoip-code: CN
-    ipcidr:
-      - 240.0.0.0/4
 
 proxies:
   - name: Exit-HY2
